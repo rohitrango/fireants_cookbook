@@ -30,13 +30,14 @@ def lumir_collate_fn(batch):
     return batched
 
 class LUMIRDataset(Dataset):
-    def __init__(self, data_root: str, split: str = 'val'):
+    def __init__(self, data_root: str, split: str = 'val', engine=None):
         self.data_root = Path(data_root)
         self.split = split
         with open(self.data_root / f"lumir_{split}.json", "r") as fi:
             data = json.load(fi)
         self.pairs = data['pairs']
         self.background_label = 0
+        self.engine = engine
 
     def __len__(self):
         return len(self.pairs)
@@ -51,6 +52,18 @@ class LUMIRDataset(Dataset):
         movingimg = Image.load_file(str(self.data_root / datum['m_img']))
         fixedseg = Image.load_file(str(self.data_root / datum['f_seg']), is_segmentation=True, seg_preprocessor=seg_contiguous_preprocessor, background_seg_label=self.background_label)
         movingseg = Image.load_file(str(self.data_root / datum['m_seg']), is_segmentation=True, seg_preprocessor=seg_contiguous_preprocessor, background_seg_label=self.background_label)
+
+        if self.engine is not None:
+            fixednp, movingnp = fixedimg.array[0, 0].cpu().numpy(), movingimg.array[0, 0].cpu().numpy()
+            fixed_features, moving_features = self.engine.extract_features(fixednp, movingnp)
+            fixedimg.array = torch.cat([fixedimg.array.expand(-1, 16, -1, -1, -1), fixed_features], dim=1).contiguous()
+            # fixedimg.channels = fixed_features.shape[1]
+            movingimg.array = torch.cat([movingimg.array.expand(-1, 16, -1, -1, -1), moving_features], dim=1).contiguous()
+            # movingimg.channels = moving_features.shape[1]
+
+            print(f"Extracted features of shape {fixed_features.shape} and {moving_features.shape}")
+        
+
         return {
             'pair_idx': idx,
             'fixed_img_path': datum['f_img'],

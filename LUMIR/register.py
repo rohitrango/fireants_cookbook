@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 import numpy as np
 import os
+from anatomix_engine import Engine
 
 def dice_scores(moved_seg, fixed_seg, eps=1e-5):
     ''' both are tensors '''
@@ -22,8 +23,13 @@ def dice_scores(moved_seg, fixed_seg, eps=1e-5):
     return dice
 
 def main(args):
+    if args.use_anatomix:
+        engine = Engine("/home/rohitrango/code/anatomix/model-weights/anatomix.pth")
+    else:
+        engine = None
     dataset = LUMIRDataset(data_root="/mnt/rohit_data2/LUMIR-L2R2024",
-                        split="val")
+                        split="val",
+                        engine=engine)
 
     dataloader = DataLoader(dataset, batch_size=1, collate_fn=lumir_collate_fn)
     print(f"Number of batches: {len(dataloader)}")
@@ -53,12 +59,11 @@ def main(args):
             loss_type='fusedcc',
             cc_kernel_size=7,
             optimizer_lr=args.deformable_lr,
-            smooth_warp_sigma=0.5,
-            smooth_grad_sigma=1.0,
+            # smooth_warp_sigma=0.5,
+            # smooth_grad_sigma=1.0,
         )
         deform.optimize()
 
-        # evaluate
         moved_seg = deform.evaluate(fixed_img, moving_seg).detach()
         dice = dice_scores(moved_seg, fixed_seg())
         init_dice = dice_scores(fixed_seg(), moving_seg())
@@ -91,5 +96,6 @@ if __name__ == "__main__":
     parser.add_argument("--deformable_iterations", type=list, default=[200, 200, 100, 100])
     parser.add_argument("--deformable_lr", type=float, default=0.75)
     parser.add_argument("--no-greedy", dest="greedy", action="store_false")
+    parser.add_argument("--use_anatomix", dest="use_anatomix", action="store_true")
     args = parser.parse_args()
     main(args)
