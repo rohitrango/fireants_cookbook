@@ -40,8 +40,8 @@ class PRIMEDEDataset(Dataset):
         datum = self.data[idx]
         fixedimg = Image.load_file(datum['f_img'])
         movingimg = Image.load_file(datum['m_img'])
-        fixedseg = Image.load_file(datum['f_seg'], is_segmentation=True)
-        movingseg = Image.load_file(datum['m_seg'], is_segmentation=True)
+        fixedseg = Image.load_file(datum['f_seg'], is_segmentation=True, max_seg_label=self.labels[-1])
+        movingseg = Image.load_file(datum['m_seg'], is_segmentation=True, max_seg_label=self.labels[-1])
         return {
             'pair_idx': idx,
             'fixed_img_path': datum['f_img'],
