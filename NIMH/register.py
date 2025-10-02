@@ -66,7 +66,7 @@ def main(args):
             loss_params={'smooth_nr': 1e-5, 'smooth_dr': 1e-5},
             cc_kernel_size=7,
             optimizer_lr=args.deformable_lr,
-            max_tolerance_iters=20,
+            max_tolerance_iters=100,
             init_affine=moments_reg.get_affine_init(),
             # smooth_warp_sigma=0.5,
             # smooth_grad_sigma=1.0,
@@ -101,8 +101,8 @@ if __name__ == "__main__":
     parser.add_argument("--output_dir", type=str, default="outputs", required=True)
     parser.add_argument("--affine_scales", type=str, default="4,2,1")
     parser.add_argument("--affine_iterations", type=str, default="200, 100, 30")
-    parser.add_argument("--deformable_scales", type=str, default="6, 4, 2, 1")
-    parser.add_argument("--deformable_iterations", type=str, default="200, 200, 100, 100")
+    parser.add_argument("--deformable_scales", type=str, default="8, 4, 2, 1")
+    parser.add_argument("--deformable_iterations", type=str, default="200, 100, 50, 20")
     parser.add_argument("--deformable_lr", type=float, default=0.75)
     parser.add_argument("--no-greedy", dest="greedy", action="store_false")
     parser.add_argument("--use_anatomix", dest="use_anatomix", action="store_true")
