@@ -33,14 +33,15 @@ class NIMHDataset(Dataset):
     def __init__(
         self,
         json_path: str,
+        nearest: bool = False,
     ) -> None:
         super().__init__()
         self.json_path = json_path
+        self.nearest = nearest
         with open(self.json_path, "r") as f:
             data = json.load(f)
             self.data = data['pairs']
             self.labels = data['labels']
-        
     
     def __len__(self):
         return len(self.data)
@@ -49,8 +50,13 @@ class NIMHDataset(Dataset):
         datum = self.data[idx]
         fixedimg = Image.load_file(datum['f_img'])
         movingimg = Image.load_file(datum['m_img'])
-        fixedseg = Image.load_file(datum['f_seg'], is_segmentation=True, seg_preprocessor=partial(seg_nihm_preprocessor, labels=self.labels))
-        movingseg = Image.load_file(datum['m_seg'], is_segmentation=True, seg_preprocessor=partial(seg_nihm_preprocessor, labels=self.labels))
+        if self.nearest:
+            # use integer labels
+            fixedseg = Image.load_file(datum['f_seg'], is_segmentation=True, seg_preprocessor=partial(seg_nihm_preprocessor, labels=self.labels), background_seg_label=-1)
+            movingseg = Image.load_file(datum['m_seg'], is_segmentation=True, seg_preprocessor=partial(seg_nihm_preprocessor, labels=self.labels), background_seg_label=-1)
+        else:
+            fixedseg = Image.load_file(datum['f_seg'], is_segmentation=True, seg_preprocessor=partial(seg_nihm_preprocessor, labels=self.labels))
+            movingseg = Image.load_file(datum['m_seg'], is_segmentation=True, seg_preprocessor=partial(seg_nihm_preprocessor, labels=self.labels))
         return {
             'pair_idx': idx,
             'fixed_img_path': datum['f_img'],

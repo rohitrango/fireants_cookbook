@@ -12,17 +12,20 @@ from tqdm import tqdm
 import numpy as np
 import os
 
-def dice_scores(moved_seg, fixed_seg, eps=1e-5):
+def dice_scores(moved_seg, fixed_seg, labels, eps=1e-5):
     ''' both are tensors '''
-    moved_flat = moved_seg.flatten(2)
-    fixed_flat = fixed_seg.flatten(2)
-    intersection = (moved_flat * fixed_flat).sum(dim=2)
-    union = moved_flat.sum(dim=2) + fixed_flat.sum(dim=2)
-    dice = (2 * intersection + eps) / (union + eps)
-    return dice
+    dices = []
+    for lab in labels:
+        movedl = moved_seg == lab
+        fixedl = fixed_seg == lab
+        intersection = (movedl * fixedl).sum()
+        union = movedl.sum() + fixedl.sum()
+        dice = (2 * intersection + eps) / (union + eps)
+        dices.append(dice)
+    return torch.stack(dices)
 
 def main(args):
-    dataset = PRIMEDEDataset(json_path=args.json_path,)
+    dataset = PRIMEDEDataset(json_path=args.json_path, nearest=True)
     dataloader = DataLoader(dataset, batch_size=1, collate_fn=primede_collate_fn)
     print(f"Number of batches: {len(dataloader)}")
     if len(dataloader) == 0:
@@ -72,9 +75,12 @@ def main(args):
         )
         deform.optimize()
 
+        # moving_seg.interpolation_mode = 'nearest'
         moved_seg = deform.evaluate(fixed_img, moving_seg).detach()
-        dice = dice_scores(moved_seg, fixed_seg())
-        init_dice = dice_scores(fixed_seg(), moving_seg())
+        # labels are equal to contiguous labels
+        labelrange = np.arange(len(dataset.labels)) + 1
+        dice = dice_scores(moved_seg.max(dim=1, keepdim=True).indices, fixed_seg().max(dim=1, keepdim=True).indices, labelrange)
+        init_dice = dice_scores(fixed_seg().max(dim=1, keepdim=True).indices, moving_seg().max(dim=1, keepdim=True).indices, labelrange)
         # add to avg dice
         avg_dice += dice.mean().item()
         avg_count += 1
