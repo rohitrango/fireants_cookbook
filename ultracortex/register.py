@@ -126,12 +126,13 @@ if __name__ == "__main__":
     parser.add_argument("--deformable_iterations", type=str, default="200, 200, 100, 100, 20")
     parser.add_argument("--deformable_lr", type=float, default=0.75)
     parser.add_argument("--no-greedy", dest="greedy", action="store_false")
-    parser.add_argument("--use_anatomix", dest="use_anatomix", action="store_true")
     parser.add_argument("--num_samples", type=int, default=None)
     args = parser.parse_args()
     args.affine_scales = list(map(int, args.affine_scales.split(",")))
     args.affine_iterations = list(map(int, args.affine_iterations.split(",")))
     args.deformable_scales = list(map(int, args.deformable_scales.split(",")))
     args.deformable_iterations = list(map(int, args.deformable_iterations.split(",")))
+    if not args.greedy:
+        args.deformable_lr *= 0.5
 
     main(args)
