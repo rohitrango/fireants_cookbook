@@ -70,8 +70,8 @@ def main(args):
             optimizer_lr=args.deformable_lr,
             max_tolerance_iters=20,
             # init_affine=moments_reg.get_affine_init(),
-            # smooth_warp_sigma=0.5,
-            # smooth_grad_sigma=1.0,
+            smooth_warp_sigma=1.0,
+            smooth_grad_sigma=2.0,
         )
         deform.optimize()
 
@@ -94,7 +94,7 @@ def main(args):
         torch.cuda.empty_cache()
         gc.collect()
 
-    
+
     all_dice = np.concatenate(all_dice, axis=0)
     os.makedirs(args.output_dir, exist_ok=True)
     np.save(os.path.join(args.output_dir, f"{'greedy' if args.greedy else 'syn'}_dice_scores.npy"), all_dice)
@@ -119,5 +119,5 @@ if __name__ == "__main__":
     args.deformable_iterations = list(map(int, args.deformable_iterations.split(",")))
     if not args.greedy:
         args.deformable_lr *= 0.5
-    
+
     main(args)
