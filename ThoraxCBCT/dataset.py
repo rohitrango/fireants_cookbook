@@ -27,11 +27,12 @@ def load_keypoints(path: str):
     return data
 
 class ThoraxCBCTDataset(Dataset):
-    def __init__(self, data_root: Optional[str] = DATA_ROOT, split: str = 'train', masked=False):
+    def __init__(self, data_root: Optional[str] = DATA_ROOT, split: str = 'train', winsorize: bool = True):
         if data_root is None:
             raise ValueError("data_root is not specified")
         assert split in ['train', 'val']
         self.data_root = Path(data_root)
+        self.winsorize = winsorize
         self.split = split
         with open(self.data_root / f"ThoraxCBCT_dataset.json", "r") as fi:
             data = json.load(fi)
@@ -53,7 +54,7 @@ class ThoraxCBCTDataset(Dataset):
             pair['fixed_mask'] = pair['fixed'].replace("imagesTr", "masksTr")
             pair['moving_mask'] = pair['moving'].replace("imagesTr", "masksTr")
             for k, v in pair.items():
-                pair[k] = os.path.join(self.data_root, v)
+                pair[k] = os.path.join(self.data_root, v) if v is not None else None
 
         # save the images and keypoints
         self.pairs = pairs
@@ -65,8 +66,12 @@ class ThoraxCBCTDataset(Dataset):
     def clamp_and_winsorize(self, img):
         imgnp = img.array.cpu().numpy()
         imgnp = np.clip(imgnp, -1000, 1000)
-        p1 = np.percentile(imgnp, 1)
-        p2 = np.percentile(imgnp, 99)
+        if self.winsorize:
+            p1 = np.percentile(imgnp, 1)
+            p2 = np.percentile(imgnp, 99)
+        else:
+            p1 = np.min(imgnp)
+            p2 = np.max(imgnp)
         imgnp = np.clip(imgnp, p1, p2)
         imgnp = (imgnp - p1) / (p2 - p1)
         img.array = torch.from_numpy(imgnp).to(img.array.device)
