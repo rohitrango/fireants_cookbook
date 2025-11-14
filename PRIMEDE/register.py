@@ -57,26 +57,29 @@ def main(args):
         # )
         # moments_reg.optimize()
 
-        # greedy
-        DeformableRegistration = GreedyRegistration if args.greedy else SyNRegistration
-        deform = DeformableRegistration(
-            scales=args.deformable_scales,
-            iterations=args.deformable_iterations,
-            fixed_images=fixed_img,
-            moving_images=moving_img,
-            loss_type='fusedcc',
-            loss_params={'smooth_nr': 1e-5, 'smooth_dr': 1e-5},
-            cc_kernel_size=11,
-            optimizer_lr=args.deformable_lr,
-            max_tolerance_iters=20,
-            # init_affine=moments_reg.get_affine_init(),
-            smooth_warp_sigma=1.0,
-            smooth_grad_sigma=2.0,
-        )
-        deform.optimize()
+        if args.baseline:
+            deform = 1  # dummy to delete
+            moved_seg = moving_seg()
+        else:
+            # greedy
+            DeformableRegistration = GreedyRegistration if args.greedy else SyNRegistration
+            deform = DeformableRegistration(
+                scales=args.deformable_scales,
+                iterations=args.deformable_iterations,
+                fixed_images=fixed_img,
+                moving_images=moving_img,
+                loss_type='fusedcc',
+                loss_params={'smooth_nr': 1e-5, 'smooth_dr': 1e-5},
+                cc_kernel_size=11,
+                optimizer_lr=args.deformable_lr,
+                max_tolerance_iters=20,
+                # init_affine=moments_reg.get_affine_init(),
+                smooth_warp_sigma=1.0,
+                smooth_grad_sigma=2.0,
+            )
+            deform.optimize()
+            moved_seg = deform.evaluate(fixed_img, moving_seg).detach()
 
-        # moving_seg.interpolation_mode = 'nearest'
-        moved_seg = deform.evaluate(fixed_img, moving_seg).detach()
         # labels are equal to contiguous labels
         labelrange = np.arange(len(dataset.labels)) + 1
         dice = dice_scores(moved_seg.max(dim=1, keepdim=True).indices, fixed_seg().max(dim=1, keepdim=True).indices, labelrange)
@@ -95,9 +98,12 @@ def main(args):
         gc.collect()
 
 
-    all_dice = np.concatenate(all_dice, axis=0)
+    all_dice = np.stack(all_dice, axis=0)
     os.makedirs(args.output_dir, exist_ok=True)
-    np.save(os.path.join(args.output_dir, f"{'greedy' if args.greedy else 'syn'}_dice_scores.npy"), all_dice)
+    if args.baseline:
+        np.save(os.path.join(args.output_dir, f"baseline_dice_scores.npy"), all_dice)
+    else:
+        np.save(os.path.join(args.output_dir, f"{'greedy' if args.greedy else 'syn'}_dice_scores.npy"), all_dice)
     print("Average Dice score: ", all_dice.mean())
 
 
@@ -112,6 +118,7 @@ if __name__ == "__main__":
     parser.add_argument("--no-greedy", dest="greedy", action="store_false")
     parser.add_argument("--num_samples", type=int, default=None)
     parser.add_argument("--json_path", type=str, default="/data/rohitrango/code/vfa/vfa/configs/primede_tissue.json")
+    parser.add_argument("--baseline", action='store_true')
     args = parser.parse_args()
     args.affine_scales = list(map(int, args.affine_scales.split(",")))
     args.affine_iterations = list(map(int, args.affine_iterations.split(",")))
