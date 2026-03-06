@@ -42,7 +42,6 @@ def main(args):
     for batch in tqdm(dataloader):
         if args.num_samples is not None and avg_count >= args.num_samples:
             break
-
         fixed_img = batch['fixed_img']
         moving_img = batch['moving_img']
         fixed_seg = batch['fixed_seg']
@@ -51,46 +50,50 @@ def main(args):
         fmod = batch['f_modality'][0]
         mmod = batch['m_modality'][0]
         loss_type = "fusedcc"
-        
+
         # apply MIND descriptor if multimodal
-        if fmod == mmod:
-            pass
+        if args.baseline:
+            deform = 1
+            moved_seg = moving_seg()
         else:
-            fixed_img.batch_tensor = MINDSSC(fixed_img.batch_tensor)
-            moving_img.batch_tensor = MINDSSC(moving_img.batch_tensor)
-    
-        print(f"Fixed image shape: {fixed_img.batch_tensor.shape}, Moving image shape: {moving_img.batch_tensor.shape}")
-        print(f"Registering {batch['fixed_img_path']} and {batch['moving_img_path']}")
-        print(f"Fixed seg: {batch['fixed_seg_path']}, Moving seg: {batch['moving_seg_path']}")
-        print(f"fixed image shape: {fixed_img.shape}, moving image shape: {moving_img.shape}")
-        print(f"Fixed modality: {fmod}, moving modality: {mmod}, loss_type: {loss_type}")
+            if fmod == mmod:
+                pass
+            else:
+                fixed_img.batch_tensor = MINDSSC(fixed_img.batch_tensor)
+                moving_img.batch_tensor = MINDSSC(moving_img.batch_tensor)
 
-        moments_reg = MomentsRegistration(
-            scale=2,
-            fixed_images=fixed_img,
-            moving_images=moving_img,
-            loss_type='fusedmi',
-            moments=1,
-        )
-        moments_reg.optimize()
+            print(f"Fixed image shape: {fixed_img.batch_tensor.shape}, Moving image shape: {moving_img.batch_tensor.shape}")
+            print(f"Registering {batch['fixed_img_path']} and {batch['moving_img_path']}")
+            print(f"Fixed seg: {batch['fixed_seg_path']}, Moving seg: {batch['moving_seg_path']}")
+            print(f"fixed image shape: {fixed_img.shape}, moving image shape: {moving_img.shape}")
+            print(f"Fixed modality: {fmod}, moving modality: {mmod}, loss_type: {loss_type}")
 
-        # greedy
-        DeformableRegistration = GreedyRegistration if args.greedy else SyNRegistration
-        deform = DeformableRegistration(
-            scales=args.deformable_scales,
-            iterations=args.deformable_iterations,
-            fixed_images=fixed_img,
-            moving_images=moving_img,
-            loss_type=loss_type,
-            loss_params={'smooth_nr': 1e-5, 'smooth_dr': 1e-5} if loss_type == "fusedcc" else {},
-            cc_kernel_size=7,
-            optimizer_lr=args.deformable_lr,
-            max_tolerance_iters=10,
-            init_affine=moments_reg.get_affine_init(),
-        )
-        deform.optimize()
+            moments_reg = MomentsRegistration(
+                scale=2,
+                fixed_images=fixed_img,
+                moving_images=moving_img,
+                loss_type='fusedmi',
+                moments=1,
+            )
+            moments_reg.optimize()
 
-        moved_seg = deform.evaluate(fixed_img, moving_seg).detach()
+            # greedy
+            DeformableRegistration = GreedyRegistration if args.greedy else SyNRegistration
+            deform = DeformableRegistration(
+                scales=args.deformable_scales,
+                iterations=args.deformable_iterations,
+                fixed_images=fixed_img,
+                moving_images=moving_img,
+                loss_type=loss_type,
+                loss_params={'smooth_nr': 1e-5, 'smooth_dr': 1e-5} if loss_type == "fusedcc" else {},
+                cc_kernel_size=7,
+                optimizer_lr=args.deformable_lr,
+                max_tolerance_iters=10,
+                init_affine=moments_reg.get_affine_init(),
+            )
+            deform.optimize()
+
+            moved_seg = deform.evaluate(fixed_img, moving_seg).detach()
         # Get labels from dataset
         labels = dataset.labels
         labelrange = np.arange(len(labels)) + 1
@@ -110,9 +113,12 @@ def main(args):
         gc.collect()
 
 
-    all_dice = np.concatenate(all_dice, axis=0)
+    all_dice = np.stack(all_dice, axis=0)
     os.makedirs(args.output_dir, exist_ok=True)
-    np.save(os.path.join(args.output_dir, f"{'greedy' if args.greedy else 'syn'}_dice_scores.npy"), all_dice)
+    if args.baseline:
+        np.save(os.path.join(args.output_dir, f"baseline_dice_scores.npy"), all_dice)
+    else:
+        np.save(os.path.join(args.output_dir, f"{'greedy' if args.greedy else 'syn'}_dice_scores.npy"), all_dice)
     print("Average Dice score: ", all_dice.mean())
 
 
@@ -127,6 +133,7 @@ if __name__ == "__main__":
     parser.add_argument("--deformable_lr", type=float, default=0.75)
     parser.add_argument("--no-greedy", dest="greedy", action="store_false")
     parser.add_argument("--num_samples", type=int, default=None)
+    parser.add_argument("--baseline", action='store_true')
     args = parser.parse_args()
     args.affine_scales = list(map(int, args.affine_scales.split(",")))
     args.affine_iterations = list(map(int, args.affine_iterations.split(",")))
