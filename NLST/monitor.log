@@ -1,0 +1,19 @@
+Monitoring PID 2957341...
+Registration complete. Running evaluation...
+USE_FFO: True
+FFO_AVAILABLE: True
+Using FFO: True
+Pair                             Init TRE  Final TRE
+----------------------------------------------------
+Traceback (most recent call last):
+  File "/data/rohitrango/code/fireants/cookbook/NLST/evaluate.py", line 100, in <module>
+    main(args)
+  File "/data/rohitrango/code/fireants/cookbook/NLST/evaluate.py", line 82, in main
+    warped_kps_w = warp_keypoints_with_disp(moving_kps_w, disp_path, fixed_sitk)
+  File "/data/rohitrango/code/fireants/cookbook/NLST/evaluate.py", line 28, in warp_keypoints_with_disp
+    disp_transform = sitk.DisplacementFieldTransform(disp_sitk)
+  File "/home/rohitrango/data/miniconda3/envs/fireants/lib/python3.9/site-packages/SimpleITK/SimpleITK.py", line 5599, in __init__
+    _SimpleITK.DisplacementFieldTransform_swiginit(self, _SimpleITK.new_DisplacementFieldTransform(*args))
+RuntimeError: Exception thrown in SimpleITK new_DisplacementFieldTransform: /tmp/SimpleITK/Code/Common/src/sitkDisplacementFieldTransform.cxx:315:
+sitk::ERROR: Invalid dimension for transform
+Evaluation done.
