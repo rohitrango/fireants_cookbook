@@ -1,4 +1,5 @@
 from webbrowser import BackgroundBrowser
+import re
 import torch
 from torch.utils.data import Dataset, DataLoader
 import SimpleITK as sitk
@@ -41,7 +42,7 @@ class LUMIRDataset(Dataset):
 
     def __len__(self):
         return len(self.pairs)
-    
+
     def __getitem__(self, idx):
         datum = self.pairs[idx]
         for k, v in datum.items():
@@ -62,10 +63,11 @@ class LUMIRDataset(Dataset):
             # movingimg.channels = moving_features.shape[1]
 
             print(f"Extracted features of shape {fixed_features.shape} and {moving_features.shape}")
-        
+
 
         return {
             'pair_idx': idx,
+            'pair_id': datum.get('__id', '_'.join(re.findall(r'\d+', Path(datum['f_img']).name)[:1] + re.findall(r'\d+', Path(datum['m_img']).name)[:1])),
             'fixed_img_path': datum['f_img'],
             'moving_img_path': datum['m_img'],
             'fixed_seg_path': datum['f_seg'],

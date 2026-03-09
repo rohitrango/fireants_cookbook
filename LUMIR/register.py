@@ -59,7 +59,9 @@ def main(args):
         moving_img = batch['moving_img']
         fixed_seg  = batch['fixed_seg']
         moving_seg = batch['moving_seg']
+        pair_id    = batch['pair_id'][0]
 
+        print(f"Pair ID: {pair_id}")
         print(f"Registering {batch['fixed_img_path']} -> {batch['moving_img_path']}")
         print(f"Fixed image shape: {fixed_img.shape}, Moving image shape: {moving_img.shape}")
 
@@ -79,7 +81,7 @@ def main(args):
 
         moved_seg = deform.evaluate(fixed_img, moving_seg).detach()
         fixed_seg_tensor = fixed_seg().detach()
-        n_labels = int(fixed_seg_tensor.max().item())
+        n_labels = 35
 
         dice = dice_scores(moved_seg, fixed_seg_tensor, n_labels)
         init_moved = moving_seg().detach()
@@ -90,6 +92,12 @@ def main(args):
         print(f"Init Dice: {init_dice.mean().item():.4f}  ->  Dice: {dice.mean().item():.4f}  "
               f"(running avg: {avg_dice / avg_count:.4f})")
         all_dice.append(dice.cpu().numpy())
+
+        if args.save_dir is not None:
+            os.makedirs(args.save_dir, exist_ok=True)
+            save_path = os.path.join(args.save_dir, f"disp_{pair_id}.nii.gz")
+            deform.save_as_scipy_transforms(save_path)
+            print(f"Saved displacement field to {save_path}")
 
         del deform, moved_seg, fixed_seg_tensor, init_moved
         torch.cuda.empty_cache()
@@ -121,6 +129,8 @@ if __name__ == "__main__":
                         help="Reset Adam step counter when scale changes (default: True)")
     parser.add_argument("--no-reset_step", dest="reset_step", action="store_false",
                         help="Do NOT reset Adam step counter when scale changes")
+    parser.add_argument("--save-dir", dest="save_dir", type=str, default=None,
+                        help="If set, save displacement fields as disp_<pair_id>.nii.gz for L2R submission")
     args = parser.parse_args()
     args.deformable_scales     = list(map(int, args.deformable_scales.split(",")))
     args.deformable_iterations = list(map(int, args.deformable_iterations.split(",")))
