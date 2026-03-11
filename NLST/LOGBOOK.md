@@ -304,6 +304,168 @@ lambda_decrease_factor = 0.975
 
 ---
 
+## Experiment 8 — Full 10-pair Validation of Extended Levenberg Tuning Best Config
+
+**Date:** 2026-03-09
+**Script:** `evaluate.py`
+**Optimizer:** `levenberg`, `lambda_init=0.1205`, `lambda_increase_factor=1.524`, `lambda_decrease_factor=0.788`, `tile_size=1`
+**Source:** Best config from 100-trial Optuna rerun (extended Exp 7)
+**Fixed:** `smooth_grad_sigma=5.564`, `smooth_warp_sigma=1.266`, `cc_kernel_size=7`
+**Pairs:** 10 (full val set)
+
+### Results
+
+| Pair | Init TRE (mm) | Final TRE (mm) |
+|---|---|---|
+| NLST_0101 (0000→0001) | 8.5643 | 0.7572 |
+| NLST_0102 (0000→0001) | 8.5330 | 0.7624 |
+| NLST_0103 (0000→0001) | 8.8610 | 0.8163 |
+| NLST_0104 (0000→0001) | 7.5128 | 0.9793 |
+| NLST_0105 (0000→0001) | 10.8423 | 0.7238 |
+| NLST_0106 (0000→0001) | 14.9309 | 1.9618 |
+| NLST_0107 (0000→0001) | 7.5104 | 4.5370 |
+| NLST_0108 (0000→0001) | 9.4945 | 0.8155 |
+| NLST_0109 (0000→0001) | 12.1036 | 0.7526 |
+| NLST_0110 (0000→0001) | 8.6771 | 0.7756 |
+
+| Stat | Init TRE (mm) | Final TRE (mm) |
+|---|---|---|
+| **Mean** | 9.7030 | **1.2882** |
+| Std | 2.2015 | 1.1391 |
+| Min | 7.5104 | 0.7238 |
+| Max | 14.9309 | 4.5370 |
+
+### Takeaways
+- Full 10-pair result (**1.29 mm**) is much worse than the 5-pair proxy (**0.82 mm**) — the proxy was highly optimistic because it missed both outlier pairs.
+- **NLST_0107 diverges to 4.54 mm** (was 0.72 mm with Adam in Exp 4) — a new failure mode not seen with the LUMIR params (Exp 6). The lower `decrease_factor` (0.788 vs 0.975) is less conservative and destabilises some pairs.
+- **NLST_0106** also worsens slightly (1.96 mm vs 1.66 mm in Exp 4).
+- Excluding both outliers, the other 8 pairs average ~0.79 mm — competitive with Adam.
+- The extended tuning found a config that improves the proxy metric but is **less robust** than the LUMIR-transferred params (Exp 6) on the full set. Lower `decrease_factor` trades stability for speed of convergence.
+
+---
+
+---
+
+## Experiment 9 — MIND Features + Adam, MSE loss (Optuna best params from Exp 3/4)
+
+**Date:** 2026-03-09
+**Script:** `evaluate_mind.py`
+**Features:** MIND-SSC descriptors (`mind_descriptor_image_convex`, radius=2, dilation=2)
+**Loss:** `mse`
+**Optimizer:** Adam, `lr=0.5`
+**Params:** `smooth_grad_sigma=5.564`, `smooth_warp_sigma=1.266`, `cc_kernel_size=7`
+  (same best config as Exp 4, transferred to MIND)
+**Pairs:** 10 (full val set)
+
+**Run command:**
+```bash
+cd /data/rohitrango/code/fireants/cookbook/NLST
+python evaluate_mind.py \
+    --smooth_grad_sigma 5.564 --smooth_warp_sigma 1.266 --cc_kernel_size 7 \
+    --optimizer Adam --out_csv outputs/exp9_mind_mse_adam.csv
+```
+
+### Results
+
+| Pair | Init TRE (mm) | Final TRE (mm) |
+|---|---|---|
+| NLST_0101 (0000→0001) | 8.5643 | 0.8513 |
+| NLST_0102 (0000→0001) | 8.5330 | 0.8210 |
+| NLST_0103 (0000→0001) | 8.8610 | 0.8836 |
+| NLST_0104 (0000→0001) | 7.5128 | 1.0788 |
+| NLST_0105 (0000→0001) | 10.8423 | 0.9814 |
+| NLST_0106 (0000→0001) | 14.9309 | 2.2601 |
+| NLST_0107 (0000→0001) | 7.5104 | 0.9095 |
+| NLST_0108 (0000→0001) | 9.4945 | 0.9660 |
+| NLST_0109 (0000→0001) | 12.1036 | 0.8556 |
+| NLST_0110 (0000→0001) | 8.6771 | 0.8723 |
+
+| Stat | Init TRE (mm) | Final TRE (mm) |
+|---|---|---|
+| **Mean** | 9.7030 | **1.0480** |
+| Std | 2.2015 | 0.4106 |
+| Min | 7.5104 | 0.8210 |
+| Max | 14.9309 | 2.2601 |
+
+### Takeaways
+- MIND + MSE + Adam (**1.05 mm**) is slightly worse than intensity + Adam (**0.85 mm**, Exp 4) — a **+23% increase** in mean TRE.
+- Nearly identical to the CC-variant of this experiment (1.03 mm); MSE and CC perform equivalently when using MIND descriptors with Adam.
+- NLST_0106 (hardest pair) remains at 2.26 mm — consistent across MIND experiments; MIND doesn't help large-motion pairs.
+- All 9 other pairs are tightly clustered between 0.82–1.08 mm.
+
+---
+
+## Experiment 10 — MIND Features + Levenberg, MSE loss (Optuna best params from Exp 7/8)
+
+**Date:** 2026-03-09
+**Script:** `evaluate_mind.py`
+**Features:** MIND-SSC descriptors (`mind_descriptor_image_convex`, radius=2, dilation=2)
+**Loss:** `mse`
+**Optimizer:** Levenberg, `lambda_init=0.00618`, `lambda_increase_factor=1.511`, `lambda_decrease_factor=0.975`, `tile_size=1`
+  (LUMIR-transferred params that were best in Exp 7)
+**Fixed:** `smooth_grad_sigma=5.564`, `smooth_warp_sigma=1.266`, `cc_kernel_size=7`
+**Pairs:** 10 (full val set)
+
+**Run command:**
+```bash
+cd /data/rohitrango/code/fireants/cookbook/NLST
+python evaluate_mind.py \
+    --smooth_grad_sigma 5.564 --smooth_warp_sigma 1.266 --cc_kernel_size 7 \
+    --optimizer levenberg \
+    --lambda_init 0.00618 --lambda_increase_factor 1.511 --lambda_decrease_factor 0.975 \
+    --out_csv outputs/exp10_mind_mse_levenberg.csv
+```
+
+### Results
+
+| Pair | Init TRE (mm) | Final TRE (mm) |
+|---|---|---|
+| NLST_0101 (0000→0001) | 8.5643 | 2.1446 |
+| NLST_0102 (0000→0001) | 8.5330 | 2.2138 |
+| NLST_0103 (0000→0001) | 8.8610 | 2.9692 |
+| NLST_0104 (0000→0001) | 7.5128 | 3.2452 |
+| NLST_0105 (0000→0001) | 10.8423 | 3.3117 |
+| NLST_0106 (0000→0001) | 14.9309 | 5.9876 |
+| NLST_0107 (0000→0001) | 7.5104 | 2.5694 |
+| NLST_0108 (0000→0001) | 9.4945 | 2.8346 |
+| NLST_0109 (0000→0001) | 12.1036 | 3.5230 |
+| NLST_0110 (0000→0001) | 8.6771 | 2.1588 |
+
+| Stat | Init TRE (mm) | Final TRE (mm) |
+|---|---|---|
+| **Mean** | 9.7030 | **3.0958** |
+| Std | 2.2015 | 1.0741 |
+| Min | 7.5104 | 2.1446 |
+| Max | 14.9309 | 5.9876 |
+
+### Takeaways
+- MIND + MSE + Levenberg (**3.10 mm**) is worse than the CC variant (2.42 mm) and far behind intensity + Levenberg (**1.68 mm**, Exp 6).
+- Even NLST_0101 (easiest pair) lands at 2.14 mm — indicating the LUMIR λ params are genuinely incompatible with MIND+MSE gradients, not just sensitive to outliers.
+- NLST_0106 worsens further to 5.99 mm. All pairs are substantially degraded vs intensity.
+- The LUMIR-tuned λ params do not transfer to MIND+MSE at all; dedicated tuning via `tune_levenberg_mind.py` would be needed to make Levenberg viable with MIND features.
+
+---
+
+## Tuning Experiments (MIND)
+
+### MIND + Adam Smoothing Search
+**Script:** `tune_smoothing_mind.py`
+**Same search space as Exp 3** (same Optuna params; MIND features, `loss_type='cc'`)
+```bash
+python tune_smoothing_mind.py --output_dir outputs/tune_smoothing_mind \
+    --num_samples_per_trial 5 --num_trials 32 --gpus 6,7
+```
+
+### MIND + Levenberg Lambda Search
+**Script:** `tune_levenberg_mind.py`
+**Same search space as Exp 7** (same Optuna params; MIND features, `loss_type='cc'`)
+```bash
+python tune_levenberg_mind.py --output_dir outputs/tune_levenberg_mind \
+    --num_samples_per_trial 5 --num_trials 32 --gpus 6,7
+```
+
+---
+
 ## Summary
 
 | Method | Optimizer | Mean TRE (mm) | Pairs | Notes |
@@ -316,8 +478,11 @@ lambda_decrease_factor = 0.975
 | Exp 5 — Levenberg default | Levenberg | 4.97 | 10 | default λ params; collapse |
 | Exp 6 — Levenberg LUMIR transfer | Levenberg | 1.68 | 10 | LUMIR params; outlier pair hurts |
 | Exp 7 — Levenberg Optuna (proxy) | Levenberg | 1.01 | 5 | best = LUMIR seed; 5-pair proxy |
+| Exp 8 — Levenberg extended Optuna (full) | Levenberg | 1.29 | 10 | 100-trial rerun; proxy optimistic; NLST_0107 diverges |
+| Exp 9 — MIND + Adam, MSE (Exp 4 params) | Adam | 1.05 | 10 | MIND-SSC + MSE; slightly worse than intensity |
+| Exp 10 — MIND + Levenberg, MSE (Exp 7 params) | Levenberg | 3.10 | 10 | MIND-SSC + MSE; LUMIR λ params incompatible |
 
-**Recommended config for NLST:**
+**Recommended config for NLST (intensity):**
 ```
 optimizer         = Adam  (more robust to outlier pairs than Levenberg)
 smooth_grad_sigma = 5.5   (insensitive — any value in [2, 13] likely fine)

@@ -34,7 +34,7 @@ ax_mem.plot(maxlabels[:oom_idx], oh_mem[:oom_idx],
             '-', color='tab:orange', label='one-hot', linewidth=1.5)
 ax_mem.axvline(maxlabels[oom_idx - 1], color='tab:orange', linestyle=':', alpha=0.7,
                label=f'OOM at label={maxlabels[oom_idx - 1]}')
-ax_mem.plot(maxlabels, gl_mem,
+ax_mem.plot(maxlabels[:oom_idx], gl_mem[:oom_idx],
             '--', color='tab:blue', label='genericlabel', linewidth=1.5)
 ax_mem.set_xlabel('max label')
 ax_mem.set_ylabel('peak GPU memory (MB)')
@@ -48,7 +48,7 @@ ax_time.plot(maxlabels[:oom_idx], oh_time[:oom_idx],
              '-', color='tab:orange', label='one-hot', linewidth=1.5)
 ax_time.axvline(maxlabels[oom_idx - 1], color='tab:orange', linestyle=':', alpha=0.7,
                 label=f'OOM at label={maxlabels[oom_idx - 1]}')
-ax_time.plot(maxlabels, gl_time,
+ax_time.plot(maxlabels[:oom_idx], gl_time[:oom_idx],
              '--', color='tab:blue', label='genericlabel', linewidth=1.5)
 ax_time.set_xlabel('max label')
 ax_time.set_ylabel('interpolation time (ms)')
