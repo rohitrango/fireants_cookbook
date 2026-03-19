@@ -26,6 +26,8 @@ class AbdomenMRCTDataset(Dataset):
     split="val"   → 3 official same-subject CT→MR pairs (from registration_val in JSON)
     split="train" → 8 same-subject paired training images (training_paired_images in JSON)
     split="all"   → all available same-subject paired images (union of train+val from JSON)
+    split="cross" → 48 cross-modal pairs from training['0'] (MR) × training['1'] (CT) by index
+                    This matches the original Exp 1 evaluation (48 pairs).
 
     The JSON defines explicit (fixed=CT, moving=MR) pairs; we respect those rather than
     constructing arbitrary cross-index pairings from all files.
@@ -55,21 +57,43 @@ class AbdomenMRCTDataset(Dataset):
                 if key not in seen:
                     seen.add(key)
                     pairs_raw.append(p)
+        elif split == "cross":
+            # Pair training MR (modality 0) with CT (modality 1) by index — gives 48 pairs
+            mr_list = meta["training"]["0"]
+            ct_list = meta["training"]["1"]
+            pairs_raw = [{'fixed': mr['image'], 'moving': ct['image'],
+                          'fixed_label': mr['label'], 'moving_label': ct['label'],
+                          'fixed_mask': mr['mask'], 'moving_mask': ct['mask']}
+                         for mr, ct in zip(mr_list, ct_list)]
         else:
-            raise ValueError(f"Unknown split '{split}'. Choose from: val, train, all")
+            raise ValueError(f"Unknown split '{split}'. Choose from: val, train, all, cross")
 
         # Resolve paths: JSON uses './' prefix relative to dataroot
         self.pairs = []
+        skipped = 0
         for p in pairs_raw:
             fixed_img   = str(self.dataroot / p['fixed'].lstrip('./'))
             moving_img  = str(self.dataroot / p['moving'].lstrip('./'))
-            fixed_label = fixed_img.replace('imagesTr', 'labelsTr')
-            moving_label = moving_img.replace('imagesTr', 'labelsTr')
-            fixed_mask  = fixed_img.replace('imagesTr', 'masksTr')
-            moving_mask = moving_img.replace('imagesTr', 'masksTr')
+            # cross split carries explicit label/mask paths; others derive by dir substitution
+            if 'fixed_label' in p:
+                fixed_label  = str(self.dataroot / p['fixed_label'].lstrip('./'))
+                moving_label = str(self.dataroot / p['moving_label'].lstrip('./'))
+                fixed_mask   = str(self.dataroot / p['fixed_mask'].lstrip('./'))
+                moving_mask  = str(self.dataroot / p['moving_mask'].lstrip('./'))
+            else:
+                fixed_label  = fixed_img.replace('imagesTr', 'labelsTr')
+                moving_label = moving_img.replace('imagesTr', 'labelsTr')
+                fixed_mask   = fixed_img.replace('imagesTr', 'masksTr')
+                moving_mask  = moving_img.replace('imagesTr', 'masksTr')
+            # Skip pairs with missing files (e.g. A000x-prefixed MR files)
+            if not (os.path.exists(fixed_img) and os.path.exists(moving_img)):
+                skipped += 1
+                continue
             self.pairs.append((fixed_img, fixed_mask, fixed_label,
                                moving_img, moving_mask, moving_label))
 
+        if skipped:
+            print(f"AbdomenMRCTDataset split='{split}': skipped {skipped} pairs with missing files")
         print(f"AbdomenMRCTDataset split='{split}': {len(self.pairs)} pairs")
 
     def __len__(self):

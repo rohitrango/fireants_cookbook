@@ -162,6 +162,39 @@ tile_size              = 1
 
 ---
 
+## Experiment 5 — Rejection Ablation: Levenberg with vs without rejection
+
+**Date:** 2026-03-18
+**Script:** `ablation_rejection.py`
+**Pairs:** 19 (full test set)
+**Base config (tuned defaults from Exp 3):** `lambda_init=0.01`, `lambda_increase_factor=1.5`, `lambda_decrease_factor=0.975`, `tile_size=1`
+
+### Setup
+
+| Condition | `rejection` | `loss_tolerance_ratio` | `lambda_max` |
+|---|---|---|---|
+| `levenberg` | `False` | — | — |
+| `levenberg-rejection` | `True` | `1.0` | `None` (no cap) |
+
+Rejection criterion: reject step if `(post_loss − prev_loss) > 1.0 × |prev_prev_loss − prev_loss|`, restore warp, increase lambda by `lambda_increase_factor`, retry up to 10 times.
+
+### Results
+
+| Condition | Mean Dice | Std | Min | Max | Pairs won |
+|---|---|---|---|---|---|
+| **Levenberg (no rejection)** | **0.8172** | 0.0333 | 0.7519 | 0.8580 | — |
+| + rejection, tol=1.0, cap=None | 0.7362 | 0.0899 | 0.5816 | 0.8594 | 7 / 19 |
+| + rejection, tol=1.0, cap=1.0 | 0.8164 | 0.0343 | 0.7416 | 0.8594 | 10 / 19 |
+
+### Takeaways
+
+- **`lambda_max=None` is catastrophic** (−0.081): unbounded lambda growth stalls optimization on harder pairs, tripling variance (std 0.090 vs 0.033).
+- **`lambda_max=1.0` fully recovers**: −0.0009 Dice (effectively tied), same pattern as LUMIR (−0.0006). The cap prevents exponential blow-up while still allowing rejection to dampen genuinely bad steps.
+- `lambda_max=1.0` is now the optimizer default — `rejection=True` is safe with default settings on both OASIS and LUMIR.
+- Rejection remains neutral rather than beneficial at these settings; the mechanism is sound but the threshold rarely triggers on a well-tuned LM config.
+
+---
+
 ## Experiment 4 — Optimizer Comparison: Notepad-Style Registration Params
 
 **Date:** 2026-03-09

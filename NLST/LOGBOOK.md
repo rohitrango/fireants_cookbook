@@ -456,6 +456,53 @@ python tune_smoothing_mind.py --output_dir outputs/tune_smoothing_mind \
     --num_samples_per_trial 5 --num_trials 32 --gpus 6,7
 ```
 
+## Experiment 11 — Rejection Ablation: Levenberg with vs without rejection
+
+**Date:** 2026-03-18
+**Script:** `ablation_rejection.py`
+**Pairs:** 10 (full val set)
+**Base config (LUMIR-transferred, best from Exp 6/7):** `lambda_init=0.00618`, `lambda_increase_factor=1.511`, `lambda_decrease_factor=0.975`, `tile_size=1`
+**Fixed:** `smooth_grad_sigma=5.564`, `smooth_warp_sigma=1.266`, `cc_kernel_size=7`
+
+### Setup
+
+| Condition | `rejection` | `loss_tolerance_ratio` | `lambda_max` |
+|---|---|---|---|
+| `levenberg` | `False` | — | — |
+| `levenberg-rejection` | `True` | `1.0` | `1.0` |
+
+### Results
+
+| Pair | Init TRE (mm) | No Rejection | + Rejection (tol=1, cap=1) |
+|---|---|---|---|
+| NLST_0101 (0000→0001) | 8.5643 | 1.0264 | 1.1399 |
+| NLST_0102 (0000→0001) | 8.5330 | 0.7650 | 0.9430 |
+| NLST_0103 (0000→0001) | 8.8610 | 0.9655 | 1.4177 |
+| NLST_0104 (0000→0001) | 7.5128 | 1.0907 | 1.3380 |
+| NLST_0105 (0000→0001) | 10.8423 | 1.1938 | 1.8328 |
+| NLST_0106 (0000→0001) | 14.9309 | 8.1622 | **2.7487** |
+| NLST_0107 (0000→0001) | 7.5104 | 0.8640 | 1.3783 |
+| NLST_0108 (0000→0001) | 9.4945 | 0.9098 | 1.8099 |
+| NLST_0109 (0000→0001) | 12.1036 | 0.9969 | 2.6252 |
+| NLST_0110 (0000→0001) | 8.6771 | 0.8163 | 1.0829 |
+
+| Stat | No Rejection | + Rejection |
+|---|---|---|
+| **Mean** | 1.6791 | **1.6316** |
+| Std | 2.1645 | **0.5933** |
+| Min | 0.7650 | 0.9430 |
+| Max | 8.1622 | 2.7487 |
+
+### Takeaways
+
+- **Rejection dramatically tames the hard outlier (NLST_0106):** 8.16 → 2.75 mm (−5.41 mm), explaining why the mean improves slightly (1.68 → 1.63 mm, −0.047 mm) despite 9/10 pairs regressing.
+- **Std collapses from 2.16 → 0.59 mm** (−73%): the outlier-driven variance disappears, making results much more predictable.
+- **Trade-off:** 9/10 pairs worsen by +0.11 to +1.63 mm. The easy pairs (0101–0102, 0110) regress modestly (+0.12–0.18 mm); the medium pairs (0103–0109, excl. 0106) regress substantially (+0.45–1.63 mm). The rejection mechanism appears overly conservative on already-stable pairs, frequently rejecting good steps and increasing λ unnecessarily.
+- **Unlike OASIS** where `tol=1, cap=1` was essentially neutral (−0.0009 Dice, std unchanged), on NLST rejection actively re-distributes error: fixing the hardest pair at the cost of harming the rest. Whether this is desirable depends on the application (worst-case robustness vs average TRE).
+- Consistent with the OASIS and Abdomen-L2R finding: `lambda_max=1.0` prevents catastrophic divergence. The cap is essential — uncapped rejection would cause blow-up as seen in OASIS Exp 5.
+
+---
+
 ### MIND + Levenberg Lambda Search
 **Script:** `tune_levenberg_mind.py`
 **Same search space as Exp 7** (same Optuna params; MIND features, `loss_type='cc'`)
@@ -481,6 +528,8 @@ python tune_levenberg_mind.py --output_dir outputs/tune_levenberg_mind \
 | Exp 8 — Levenberg extended Optuna (full) | Levenberg | 1.29 | 10 | 100-trial rerun; proxy optimistic; NLST_0107 diverges |
 | Exp 9 — MIND + Adam, MSE (Exp 4 params) | Adam | 1.05 | 10 | MIND-SSC + MSE; slightly worse than intensity |
 | Exp 10 — MIND + Levenberg, MSE (Exp 7 params) | Levenberg | 3.10 | 10 | MIND-SSC + MSE; LUMIR λ params incompatible |
+| Exp 11 — Rejection ablation (no rejection) | Levenberg | 1.68 | 10 | LUMIR params, no rejection; same as Exp 6 |
+| Exp 11 — Rejection ablation (tol=1, cap=1) | Levenberg | **1.63** | 10 | Rejection fixes outlier (NLST_0106: 8.16→2.75 mm); std 2.16→0.59 |
 
 **Recommended config for NLST (intensity):**
 ```
