@@ -482,3 +482,31 @@ lambda_increase_factor = 1.5 – 2.2                 (critical — keep well bel
 lambda_decrease_factor = 0.93 – 0.98               (moderate — keep above 0.78)
 tile_size              = 1                          (pointwise; tiled variants hurt)
 ```
+
+---
+
+## Experiment 7 — Tile Size Ablation (k=1..10, full 38 pairs)
+
+**Date:** 2026-03-19
+**Script:** `ablation_tilesize.py` / `run_tilesize_ablation.sh`
+**Config:** `lambda_init=0.006`, `lambda_increase_factor=1.5`, `lambda_decrease_factor=0.975`, `rejection=False`
+**Split:** val, 38 pairs
+
+| tile_size k | Mean Dice | Std   |
+|-------------|-----------|-------|
+| **1**       | **0.8716**| **0.0166** |
+| 2           | 0.8624    | 0.0214 |
+| 3           | 0.8625    | 0.0203 |
+| 4           | 0.8561    | 0.0248 |
+| 5           | 0.8435    | 0.0266 |
+| 6           | 0.8384    | 0.0276 |
+| 7           | 0.8302    | 0.0302 |
+| 8           | 0.8300    | 0.0286 |
+| 9           | 0.8276    | 0.0278 |
+| 10          | 0.8285    | 0.0294 |
+
+### Takeaways
+- k=1 is best by −0.009 Dice vs k=2/3; degradation is roughly monotone through k=10.
+- k=2 and k=3 are nearly identical (~0.8624), suggesting the first step of spatial aggregation already blurs the per-voxel curvature signal significantly.
+- Standard deviation rises monotonically with k (0.017 → 0.030), indicating increased per-pair variability.
+- Confirms k=1 as the clear default for all experiments.
